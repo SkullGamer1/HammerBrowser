@@ -1,45 +1,273 @@
 <!DOCTYPE html>
 <html>
 <head>
-  <meta charset="utf-8">
-  <style>
-    body { margin: 0; display: flex; flex-direction: column; height: 100vh; font-family: sans-serif; }
-    #bar { display: flex; gap: 6px; padding: 6px; background: #222; }
-    #url { flex: 1; padding: 6px; border-radius: 4px; border: none; }
-    button { padding: 6px 10px; }
-    webview { flex: 1; }
-  </style>
+<meta charset="utf-8">
+<title>MyBrowser</title>
+<style>
+  :root { --wall: linear-gradient(#0b1026,#1b2a5c); --dim: 0.15; --accent: #7fd3ff; }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; }
+  body {
+    display: flex; flex-direction: column; gap: 10px; padding: 12px;
+    font-family: "Segoe UI", sans-serif; color: #fff; overflow: hidden;
+    background-image: linear-gradient(rgba(0,0,0,var(--dim)), rgba(0,0,0,var(--dim))), var(--wall);
+    background-size: cover; background-position: center;
+  }
+  #bar {
+    display: flex; align-items: center; gap: 8px; padding: 8px 10px;
+    background: rgba(15,20,40,0.55); backdrop-filter: blur(14px);
+    border: 1px solid rgba(255,255,255,0.15); border-radius: 22px;
+  }
+  .btn {
+    width: 36px; height: 36px; border: none; border-radius: 50%; cursor: pointer;
+    background: rgba(255,255,255,0.12); color: #fff; font-size: 16px;
+    transition: background .15s, transform .1s;
+  }
+  .btn:hover { background: rgba(255,255,255,0.28); }
+  .btn:active { transform: scale(0.92); }
+  #url {
+    flex: 1; height: 36px; padding: 0 16px; border-radius: 18px; border: 1px solid transparent;
+    background: rgba(255,255,255,0.14); color: #fff; font-size: 14px; outline: none;
+  }
+  #url::placeholder { color: rgba(255,255,255,0.6); }
+  #url:focus { border-color: var(--accent); background: rgba(255,255,255,0.2); }
+
+  #content {
+    flex: 1; position: relative; border-radius: 22px; overflow: hidden;
+    border: 1px solid rgba(255,255,255,0.15); box-shadow: 0 8px 30px rgba(0,0,0,0.4);
+  }
+  webview { position: absolute; inset: 0; width: 100%; height: 100%; border-radius: 22px; }
+  webview.hidden { visibility: hidden; }
+
+  #start {
+    position: absolute; inset: 0; display: flex; flex-direction: column;
+    align-items: center; justify-content: center; gap: 18px;
+    background-image: linear-gradient(rgba(0,0,0,var(--dim)), rgba(0,0,0,var(--dim))), var(--wall);
+    background-size: cover; background-position: center;
+  }
+  #start.gone { display: none; }
+  #start h1 {
+    margin: 0; font-size: 56px; letter-spacing: 14px; font-weight: 300;
+    text-shadow: 0 0 24px rgba(127,211,255,0.8), 0 4px 12px rgba(0,0,0,0.6);
+  }
+  #start p { margin: 0; letter-spacing: 6px; opacity: .8; text-shadow: 0 2px 8px #000; }
+  #search {
+    width: min(560px, 80%); height: 50px; padding: 0 24px; border-radius: 25px;
+    border: 1px solid rgba(255,255,255,0.3); background: rgba(15,20,40,0.55);
+    backdrop-filter: blur(10px); color: #fff; font-size: 16px; outline: none;
+  }
+  #search:focus { border-color: var(--accent); }
+  #search::placeholder { color: rgba(255,255,255,0.65); }
+
+  #panel {
+    position: absolute; top: 66px; right: 14px; width: 310px; padding: 14px; z-index: 10;
+    background: rgba(15,20,40,0.88); backdrop-filter: blur(16px);
+    border: 1px solid rgba(255,255,255,0.18); border-radius: 20px;
+    box-shadow: 0 10px 40px rgba(0,0,0,0.5); display: none;
+  }
+  #panel.open { display: block; }
+  #panel h3 { margin: 0 0 10px; font-size: 14px; letter-spacing: 2px; font-weight: 600; }
+  #thumbs { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 12px; }
+  .thumb {
+    height: 70px; border-radius: 14px; background-size: cover; background-position: center;
+    border: 2px solid transparent; cursor: pointer; position: relative;
+  }
+  .thumb:hover { border-color: rgba(255,255,255,0.5); }
+  .thumb.active { border-color: var(--accent); }
+  .thumb span {
+    position: absolute; left: 6px; bottom: 4px; font-size: 11px; text-shadow: 0 1px 4px #000;
+  }
+  .row { display: flex; gap: 8px; align-items: center; margin-top: 10px; font-size: 13px; }
+  .pill {
+    flex: 1; padding: 9px 12px; border: none; border-radius: 14px; cursor: pointer;
+    background: rgba(255,255,255,0.15); color: #fff; font-size: 13px; text-align: center;
+  }
+  .pill:hover { background: rgba(255,255,255,0.28); }
+  input[type=color] { width: 44px; height: 34px; border: none; border-radius: 10px; background: none; cursor: pointer; }
+  input[type=range] { flex: 1; }
+</style>
 </head>
 <body>
   <div id="bar">
-    <button id="back">&larr;</button>
-    <button id="forward">&rarr;</button>
-    <button id="reload">&#x27F3;</button>
+    <button class="btn" id="back" title="Back">&larr;</button>
+    <button class="btn" id="forward" title="Forward">&rarr;</button>
+    <button class="btn" id="reload" title="Reload">&#x27F3;</button>
+    <button class="btn" id="home" title="Home">&#x2302;</button>
     <input id="url" placeholder="Search or enter address" />
+    <button class="btn" id="paint" title="Wallpaper">&#x1F3A8;</button>
   </div>
-  <webview id="view" src="https://www.google.com"></webview>
 
-  <script>
-    const view = document.getElementById('view');
-    const url = document.getElementById('url');
+  <div id="content">
+    <webview id="view" class="hidden" src="about:blank"></webview>
+    <div id="start">
+      <h1>MJÖLNIR</h1>
+      <p>ᚦᛅᚢᚱ</p>
+      <input id="search" placeholder="Search the web or type a URL" />
+    </div>
+  </div>
 
-    document.getElementById('back').onclick = () => view.goBack();
-    document.getElementById('forward').onclick = () => view.goForward();
-    document.getElementById('reload').onclick = () => view.reload();
+  <div id="panel">
+    <h3>WALLPAPER</h3>
+    <div id="thumbs"></div>
+    <div class="row">
+      <button class="pill" id="upload">Upload image</button>
+      <input type="color" id="color" value="#0b1026" title="Solid color">
+    </div>
+    <div class="row"><span>Dim</span><input type="range" id="dim" min="0" max="70" value="15"></div>
+    <input type="file" id="file" accept="image/*" style="display:none">
+  </div>
 
-    url.addEventListener('keydown', e => {
-      if (e.key !== 'Enter') return;
-      let v = url.value.trim();
-      if (!v.includes('.') || v.includes(' ')) {
-        v = 'https://www.google.com/search?q=' + encodeURIComponent(v);
-      } else if (!v.startsWith('http')) {
-        v = 'https://' + v;
-      }
-      view.loadURL(v);
-    });
+<script>
+const $ = id => document.getElementById(id);
+const view = $('view'), urlBox = $('url'), start = $('start');
 
-    view.addEventListener('did-navigate', e => url.value = e.url);
-    view.addEventListener('did-navigate-in-page', e => url.value = e.url);
-  </script>
+/* ---------- Wallpapers (drawn as SVG) ---------- */
+const RUNES = 'ᚦᛅᚢᚱ ᛗᛃᛅᛚᚾᛁᚱ ᚠᚢᚦᚨᚱᚲ ᚷᚹ ᚺᚾᛁᛃᛈᛇᛉᛊ ᛏᛒᛖᛗᛚᛜᛞᛟ';
+
+function wrap(defs, body, c1, c2) {
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid slice"><defs>
+  <linearGradient id="metal" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${c1}"/><stop offset="1" stop-color="${c2}"/></linearGradient>
+  <filter id="glow" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="7"/></filter>
+  ${defs}</defs>${body}</svg>`;
+}
+
+function hammer(x, y, s, r, o, outline) {
+  return `<g transform="translate(${x} ${y}) rotate(${r}) scale(${s})" opacity="${o}">
+    <rect x="-8" y="26" width="16" height="108" rx="5" fill="#5a3b22" stroke="${outline}" stroke-width="2"/>
+    <g stroke="#2b1a0e" stroke-width="3"><line x1="-8" y1="50" x2="8" y2="58"/><line x1="-8" y1="68" x2="8" y2="76"/><line x1="-8" y1="86" x2="8" y2="94"/><line x1="-8" y1="104" x2="8" y2="112"/></g>
+    <circle cx="0" cy="146" r="10" fill="none" stroke="url(#metal)" stroke-width="5"/>
+    <rect x="-74" y="-32" width="148" height="62" rx="10" fill="url(#metal)" stroke="${outline}" stroke-width="2.5"/>
+    <rect x="-74" y="-32" width="26" height="62" rx="8" fill="rgba(0,0,0,0.25)"/>
+    <rect x="48" y="-32" width="26" height="62" rx="8" fill="rgba(0,0,0,0.25)"/>
+    <path d="M-40 -16 H40 M-40 14 H40" stroke="${outline}" stroke-width="2.5" fill="none" opacity=".7"/>
+    <path d="M-26 0 l13 -10 l13 10 l13 -10 l13 10 l13 -10" stroke="${outline}" stroke-width="3" fill="none" opacity=".8"/>
+  </g>`;
+}
+
+function bolt(x, y, s, color) {
+  const p = 'M0 0 L-34 90 L-6 90 L-46 190 L24 66 L-4 66 L22 0 Z';
+  return `<g transform="translate(${x} ${y}) scale(${s})">
+    <path d="${p}" fill="${color}" filter="url(#glow)" opacity=".9"/>
+    <path d="${p}" fill="#fff"/></g>`;
+}
+
+function runeText(color, op) {
+  let t = '';
+  for (let i = 0; i < 9; i++) {
+    t += `<text x="40" y="${70 + i * 100}" font-size="46" fill="${color}" opacity="${op}" font-family="Segoe UI Historic, Noto Sans Runic, serif" letter-spacing="14">${RUNES} ${RUNES}</text>`;
+  }
+  return t;
+}
+
+const PRESETS = [
+  { id: 'storm', name: 'Thunderstorm', svg: () => wrap(
+    `<linearGradient id="bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#070b1f"/><stop offset="1" stop-color="#1f3472"/></linearGradient>
+     <radialGradient id="aura"><stop offset="0" stop-color="#7fd3ff" stop-opacity=".7"/><stop offset="1" stop-color="#7fd3ff" stop-opacity="0"/></radialGradient>`,
+    `<rect width="1600" height="900" fill="url(#bg)"/>
+     <circle cx="800" cy="430" r="420" fill="url(#aura)"/>
+     ${bolt(260, 0, 3.2, '#7fd3ff')}${bolt(1340, 0, 3.6, '#9be0ff')}${bolt(560, 0, 1.8, '#7fd3ff')}
+     ${hammer(800, 400, 2.9, -18, 1, '#0d1a3a')}
+     ${runeText('#9fdcff', 0.07)}`, '#d7e6f5', '#6f88a6') },
+
+  { id: 'asgard', name: 'Asgard Sunset', svg: () => wrap(
+    `<linearGradient id="bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2b1055"/><stop offset=".55" stop-color="#d4713b"/><stop offset="1" stop-color="#f6c35a"/></linearGradient>`,
+    `<rect width="1600" height="900" fill="url(#bg)"/>
+     <circle cx="800" cy="560" r="170" fill="#ffe9a8" opacity=".9"/>
+     <polygon points="0,900 0,640 200,500 380,640 560,470 760,660 900,580 1100,690 1300,520 1600,680 1600,900" fill="#1b0b33"/>
+     ${hammer(800, 380, 2.7, 14, 0.95, '#2a1200')}
+     <polygon points="0,900 0,790 300,720 640,800 1000,730 1300,800 1600,740 1600,900" fill="#0d0519"/>`, '#ffd778', '#b8731a') },
+
+  { id: 'runes', name: 'Rune Stone', svg: () => wrap(
+    `<radialGradient id="bg" cx=".5" cy=".5" r=".8"><stop offset="0" stop-color="#1a1d2b"/><stop offset="1" stop-color="#05070d"/></radialGradient>`,
+    `<rect width="1600" height="900" fill="url(#bg)"/>
+     ${runeText('#e0b45a', 0.22)}
+     <circle cx="800" cy="440" r="260" fill="#05070d" opacity=".75"/>
+     ${hammer(800, 400, 2.4, -8, 1, '#3a2a08')}`, '#f3d684', '#a87a22') },
+
+  { id: 'frost', name: 'Frost Giants', svg: () => wrap(
+    `<linearGradient id="bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#06263f"/><stop offset="1" stop-color="#8fd0ee"/></linearGradient>`,
+    `<rect width="1600" height="900" fill="url(#bg)"/>
+     <polygon points="0,900 120,520 260,700 420,380 580,720 760,460 940,740 1120,420 1300,720 1460,520 1600,700 1600,900" fill="#dff3ff" opacity=".35"/>
+     <polygon points="0,900 200,640 380,780 600,600 800,800 1020,620 1240,790 1440,650 1600,780 1600,900" fill="#eaf8ff" opacity=".6"/>
+     ${hammer(800, 380, 2.7, -12, 1, '#07304d')}
+     ${Array.from({length: 60}, (_, i) => `<circle cx="${(i * 197) % 1600}" cy="${(i * 331) % 900}" r="${2 + (i % 4)}" fill="#fff" opacity=".7"/>`).join('')}`, '#f4fbff', '#7fb4d1') }
+];
+const toURI = svg => 'data:image/svg+xml;utf8,' + encodeURIComponent(svg);
+
+/* ---------- Settings ---------- */
+let S = { type: 'preset', id: 'storm', data: null, color: '#0b1026', dim: 15 };
+try { Object.assign(S, JSON.parse(localStorage.getItem('wallpaper') || '{}')); } catch (e) {}
+function save() { try { localStorage.setItem('wallpaper', JSON.stringify(S)); } catch (e) { alert('Image too big to save, but it will work until you close the browser.'); } }
+
+function applyWall() {
+  const root = document.documentElement.style;
+  let v;
+  if (S.type === 'custom' && S.data) v = `url("${S.data}")`;
+  else if (S.type === 'color') v = `linear-gradient(${S.color},${S.color})`;
+  else v = `url("${toURI((PRESETS.find(p => p.id === S.id) || PRESETS[0]).svg())}")`;
+  root.setProperty('--wall', v);
+  root.setProperty('--dim', S.dim / 100);
+  $('dim').value = S.dim;
+  document.querySelectorAll('.thumb').forEach(t => t.classList.toggle('active', S.type === 'preset' && t.dataset.id === S.id));
+}
+
+PRESETS.forEach(p => {
+  const d = document.createElement('div');
+  d.className = 'thumb'; d.dataset.id = p.id;
+  d.style.backgroundImage = `url("${toURI(p.svg())}")`;
+  d.innerHTML = `<span>${p.name}</span>`;
+  d.onclick = () => { S.type = 'preset'; S.id = p.id; save(); applyWall(); };
+  $('thumbs').appendChild(d);
+});
+
+$('upload').onclick = () => $('file').click();
+$('file').onchange = e => {
+  const f = e.target.files[0]; if (!f) return;
+  const img = new Image();
+  img.onload = () => {
+    const scale = Math.min(1, 1920 / img.width);
+    const c = document.createElement('canvas');
+    c.width = img.width * scale; c.height = img.height * scale;
+    c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+    S.type = 'custom'; S.data = c.toDataURL('image/jpeg', 0.85);
+    save(); applyWall();
+  };
+  img.src = URL.createObjectURL(f);
+};
+$('color').oninput = e => { S.type = 'color'; S.color = e.target.value; save(); applyWall(); };
+$('dim').oninput = e => { S.dim = +e.target.value; save(); applyWall(); };
+$('paint').onclick = e => { e.stopPropagation(); $('panel').classList.toggle('open'); };
+document.addEventListener('click', e => { if (!$('panel').contains(e.target)) $('panel').classList.remove('open'); });
+applyWall();
+
+/* ---------- Browser logic ---------- */
+let ready = false;
+view.addEventListener('dom-ready', () => { ready = true; });
+
+function toURL(v) {
+  v = v.trim();
+  if (!v) return null;
+  if (/^https?:\/\//i.test(v)) return v;
+  if (!v.includes('.') || v.includes(' ')) return 'https://www.google.com/search?q=' + encodeURIComponent(v);
+  return 'https://' + v;
+}
+function go(v) {
+  const u = toURL(v); if (!u) return;
+  start.classList.add('gone'); view.classList.remove('hidden');
+  if (ready) view.loadURL(u); else view.src = u;
+}
+
+$('back').onclick = () => { try { if (view.canGoBack()) view.goBack(); } catch (e) {} };
+$('forward').onclick = () => { try { if (view.canGoForward()) view.goForward(); } catch (e) {} };
+$('reload').onclick = () => { try { view.reload(); } catch (e) {} };
+$('home').onclick = () => { start.classList.remove('gone'); view.classList.add('hidden'); urlBox.value = ''; $('search').focus(); };
+
+urlBox.addEventListener('keydown', e => { if (e.key === 'Enter') go(urlBox.value); });
+$('search').addEventListener('keydown', e => { if (e.key === 'Enter') go($('search').value); });
+
+const sync = e => { if (e.url && !e.url.startsWith('about:')) urlBox.value = e.url; };
+view.addEventListener('did-navigate', sync);
+view.addEventListener('did-navigate-in-page', sync);
+</script>
 </body>
 </html>
