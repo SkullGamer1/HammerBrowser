@@ -1,5 +1,5 @@
 {
-  "name": "my-browser",
+  "name": "Hammer-Download",
   "version": "1.0.0",
   "description": "My browser",
   "author": "me",
@@ -13,7 +13,7 @@
   },
   "build": {
     "appId": "com.me.mybrowser",
-    "productName": "MyBrowser",
+    "productName": "Hammer",
     "win": { "target": "portable" }
   }
 }
