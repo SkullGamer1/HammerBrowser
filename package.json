@@ -1,0 +1,19 @@
+{
+  "name": "my-browser",
+  "version": "1.0.0",
+  "description": "My browser",
+  "author": "me",
+  "main": "main.js",
+  "scripts": {
+    "build": "electron-builder --win portable"
+  },
+  "devDependencies": {
+    "electron": "latest",
+    "electron-builder": "latest"
+  },
+  "build": {
+    "appId": "com.me.mybrowser",
+    "productName": "MyBrowser",
+    "win": { "target": "portable" }
+  }
+}
