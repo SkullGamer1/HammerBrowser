@@ -1,1 +1,45 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <style>
+    body { margin: 0; display: flex; flex-direction: column; height: 100vh; font-family: sans-serif; }
+    #bar { display: flex; gap: 6px; padding: 6px; background: #222; }
+    #url { flex: 1; padding: 6px; border-radius: 4px; border: none; }
+    button { padding: 6px 10px; }
+    webview { flex: 1; }
+  </style>
+</head>
+<body>
+  <div id="bar">
+    <button id="back">&larr;</button>
+    <button id="forward">&rarr;</button>
+    <button id="reload">&#x27F3;</button>
+    <input id="url" placeholder="Search or enter address" />
+  </div>
+  <webview id="view" src="https://www.google.com"></webview>
 
+  <script>
+    const view = document.getElementById('view');
+    const url = document.getElementById('url');
+
+    document.getElementById('back').onclick = () => view.goBack();
+    document.getElementById('forward').onclick = () => view.goForward();
+    document.getElementById('reload').onclick = () => view.reload();
+
+    url.addEventListener('keydown', e => {
+      if (e.key !== 'Enter') return;
+      let v = url.value.trim();
+      if (!v.includes('.') || v.includes(' ')) {
+        v = 'https://www.google.com/search?q=' + encodeURIComponent(v);
+      } else if (!v.startsWith('http')) {
+        v = 'https://' + v;
+      }
+      view.loadURL(v);
+    });
+
+    view.addEventListener('did-navigate', e => url.value = e.url);
+    view.addEventListener('did-navigate-in-page', e => url.value = e.url);
+  </script>
+</body>
+</html>
